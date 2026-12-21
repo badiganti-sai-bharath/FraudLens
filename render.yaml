@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: FruadLens
+    name: FraudLens
     runtime: python
     plan: free
     buildCommand: pip install -r requirements.txt && python -m backend.train_model

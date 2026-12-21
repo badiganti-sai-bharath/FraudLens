@@ -1,8 +1,8 @@
-# FruadLens — Payment Review Demo
+# FraudLens — Payment Review Demo
 
 [Open the live demo](https://intelliguard-fraud-detection-project-1.onrender.com/)
 
-FruadLens compares a new payment with a fictional account's earlier payments. Enter an amount, payment type, location, and whether the device is new. The demo records the time automatically. Use the sample buttons to try ₹500 groceries, ₹2,000 fuel, or a ₹1,50,000 transfer.
+FraudLens compares a new payment with a fictional account's earlier payments. Enter an amount, payment type, location, and whether the device is new. The demo records the time automatically. Use the sample buttons to try ₹500 groceries, ₹2,000 fuel, or a ₹1,50,000 transfer.
 
 The dashboard flags payments at least three times the median of the reference payments, payments from an unfamiliar location, and payments from a new device. Suspicious payments pause until the user confirms or blocks them. No bank account is connected and no real payment or identity verification occurs. Decisions are visible in the current session's payment history.
 
@@ -28,7 +28,7 @@ Open API docs at http://127.0.0.1:8000/docs.
 ## Project structure
 
 ```text
-FruadLens/
+FraudLens/
 ├── backend/
 │   ├── __init__.py
 │   ├── main.py
