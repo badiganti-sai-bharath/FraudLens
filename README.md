@@ -138,5 +138,3 @@ Be ready to explain:
 - No authentication, authorization, rate limiting or secrets management.
 - SQLite is used to keep local setup simple; production would normally use a managed database.
 - No automatic blocking of payments. A high-risk score is only a review signal.
-
-Link:http://127.0.0.1:8501/
