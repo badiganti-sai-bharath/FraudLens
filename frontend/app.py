@@ -1,133 +1,136 @@
-import os
-import subprocess
-import sys
-import time
-from pathlib import Path
+from datetime import datetime
+from statistics import median
+from zoneinfo import ZoneInfo
 
-import requests
-import pandas as pd
 import streamlit as st
 
-API = "http://127.0.0.1:8000"
-st.set_page_config(page_title="IntelliGuard | Risk Intelligence", page_icon="🛡️", layout="wide")
+st.set_page_config(page_title="IntelliGuard | Payment Review", page_icon="🛡️", layout="wide")
 
-# Keep the API private on single-service hosts.
-@st.cache_resource
-def start_api():
-    child = subprocess.Popen(
-        [sys.executable, "-m", "uvicorn", "backend.main:app",
-         "--host", "127.0.0.1", "--port", "8000"],
-        cwd=Path(__file__).resolve().parents[1],
+HISTORY = (
+    ("Groceries", "Vizianagaram", 2000),
+    ("Fuel", "Vizianagaram", 3000),
+    ("Shopping", "Vizianagaram", 5000),
+    ("Bill payment", "Vizianagaram", 10000),
+)
+PAYMENT_TYPES = ("Groceries", "Fuel", "Shopping", "Bill payment", "Bank transfer", "Other")
+LOCATIONS = ("Vizianagaram", "Visakhapatnam", "Hyderabad", "Other location")
+EXAMPLES = {
+    "₹500 groceries": (500, "Groceries"),
+    "₹2,000 fuel": (2000, "Fuel"),
+    "₹1,50,000 transfer": (150000, "Bank transfer"),
+}
+REVIEW = "Awaiting confirmation"
+
+def inr(amount):
+    digits = str(amount)
+    groups = [digits[-3:]]
+    digits = digits[:-3]
+    while digits:
+        groups.insert(0, digits[-2:])
+        digits = digits[:-2]
+    return "₹" + ",".join(groups)
+
+
+def check_payment(amount, location, new_device):
+    amounts = [entry[2] for entry in HISTORY]
+    typical = median(amounts)
+    reasons = []
+    if amount >= 3 * typical:
+        reasons.append(f"{inr(amount)} is {amount / typical:.1f}× the account’s typical payment of {inr(int(typical))}.")
+    if location not in {entry[1] for entry in HISTORY}:
+        reasons.append(f"{location} is outside this account’s usual payment location.")
+    if new_device:
+        reasons.append("This payment is from a new device.")
+    return reasons
+
+
+def load_example(amount, payment_type):
+    st.session_state.update(
+        amount=amount, payment_type=payment_type, location=LOCATIONS[0], new_device=False,
     )
-    for _ in range(300):
-        if child.poll() is not None:
-            raise RuntimeError("API startup failed")
-        try:
-            if requests.get(f"{API}/health", timeout=1).ok:
-                return child
-        except requests.RequestException:
-            pass
-        time.sleep(0.5)
-    child.terminate()
-    raise RuntimeError("Model startup timed out")
 
 
-if os.getenv("RENDER") or os.getenv("EMBED_API"):
-    st.info("Use fictional data only. Demo transactions are visible to all visitors.")
-    start_api()
+def resolve_payment(status):
+    payment = st.session_state.current_payment
+    if payment and payment["Status"] == REVIEW:
+        payment["Status"] = status
 
-st.title("🛡️ IntelliGuard")
-st.caption("AI-assisted transaction risk intelligence · Portfolio demonstration")
 
-try:
-    health = requests.get(f"{API}/health", timeout=3)
-    health.raise_for_status()
-except requests.RequestException:
-    st.error("Backend API is not running. Start it in a second terminal with: uvicorn backend.main:app --reload")
-    st.stop()
+if "current_payment" not in st.session_state:
+    st.session_state.current_payment = None
+    st.session_state.demo_payments = []
 
-st.warning("Demo environment: the model is trained on simulated data. Scores are not suitable for real financial decisions.")
+st.title("IntelliGuard")
+st.write("Review a payment before it goes through.")
+st.caption("Banking prototype with fictional data. Payments and confirmations are simulated.")
 
-tab1, tab2, tab3 = st.tabs(["🔎 Analyze transaction", "📊 Risk dashboard", "🧠 Model insights"])
+form_col, history_col = st.columns([3, 2], gap="large")
+current = st.session_state.current_payment
+pending = current is not None and current["Status"] == REVIEW
 
-with tab1:
-    st.subheader("Transaction risk assessment")
-    with st.form("transaction_form"):
-        c1, c2, c3 = st.columns(3)
-        amount = c1.number_input("Transaction amount (₹)", min_value=1.0, value=45000.0, step=500.0)
-        hour = c2.slider("Transaction hour", 0, 23, 2)
-        distance = c3.number_input("Distance from home (km)", min_value=0.0, value=850.0, step=10.0)
-        failed = c1.number_input("Failed attempts", min_value=0, max_value=100, value=2)
-        age = c2.number_input("Account age (days)", min_value=0, max_value=100000, value=20)
-        count = c3.number_input("Transactions in last 24 hours", min_value=0, max_value=10000, value=12)
-        new_device = c1.selectbox("New device?", [("No", 0), ("Yes", 1)], format_func=lambda x: x[0])[1]
-        international = c2.selectbox("International transaction?", [("No", 0), ("Yes", 1)], format_func=lambda x: x[0])[1]
-        submitted = st.form_submit_button("Analyze transaction", type="primary")
+with form_col:
+    st.subheader("New payment")
+    sample_columns = st.columns(3)
+    for column, (label, (sample_amount, sample_type)) in zip(sample_columns, EXAMPLES.items()):
+        column.button(label, on_click=load_example, args=(sample_amount, sample_type), disabled=pending)
+
+    with st.form("payment"):
+        amount = st.number_input(
+            "Payment amount (₹)", min_value=1, max_value=10000000, value=500, step=100, key="amount",
+        )
+        payment_type = st.selectbox("Payment type", PAYMENT_TYPES, key="payment_type")
+        location = st.selectbox("Payment location", LOCATIONS, key="location")
+        new_device = st.checkbox("Using a new device", key="new_device")
+        submitted = st.form_submit_button("Check payment", type="primary", disabled=pending)
 
     if submitted:
-        payload = {
-            "amount": amount, "hour": hour, "distance_from_home_km": distance,
-            "failed_attempts": failed, "account_age_days": age, "txn_count_24h": count,
-            "is_new_device": new_device, "is_international": international
+        reasons = check_payment(amount, location, new_device)
+        current = {
+            "Amount": inr(amount),
+            "Type": payment_type,
+            "Location": location,
+            "Time (IST)": datetime.now(ZoneInfo("Asia/Kolkata")).strftime("%d %b, %H:%M"),
+            "Risk": "Suspicious" if reasons else "Normal",
+            "Status": REVIEW if reasons else "Approved",
+            "Reasons": reasons,
         }
-        try:
-            response = requests.post(f"{API}/predict", json=payload, timeout=15)
-            response.raise_for_status()
-            result = response.json()
-            st.divider()
-            a, b, c = st.columns(3)
-            a.metric("Fraud probability", f"{result['fraud_probability']:.1%}")
-            b.metric("Risk level", result["risk_level"])
-            c.metric("Anomaly signal", "Detected" if result["anomaly_detected"] else "Not detected")
-            if result["risk_level"] == "HIGH":
-                st.error(f"Review recommended · {result['prediction']}")
-            elif result["risk_level"] == "MEDIUM":
-                st.warning(f"Additional review suggested · {result['prediction']}")
-            else:
-                st.success(f"Low model risk · {result['prediction']}")
-            st.markdown("**Risk indicators**")
-            for reason in result["risk_indicators"]:
+        st.session_state.current_payment = current
+        st.session_state.demo_payments.insert(0, current)
+        st.rerun()
+
+    if current:
+        st.markdown(f"**{current['Amount']} · {current['Type']}**")
+        if current["Status"] == REVIEW:
+            st.warning("Suspicious payment paused. No money has been deducted in this simulation.")
+            for reason in current["Reasons"]:
                 st.write(f"- {reason}")
-            st.caption(f"Saved as transaction #{result['transaction_id']}. {result['disclaimer']}")
-        except requests.RequestException as exc:
-            st.error(f"Prediction request failed: {exc}")
-
-with tab2:
-    st.subheader("Transaction monitoring")
-    try:
-        rows = requests.get(f"{API}/transactions?limit=500", timeout=5).json()
-        if rows:
-            df = pd.DataFrame(rows)
-            total = len(df)
-            flagged = int((df["prediction"] == "REVIEW").sum())
-            high = int((df["risk_level"] == "HIGH").sum())
-            x, y, z = st.columns(3)
-            x.metric("Analyzed transactions", total)
-            y.metric("Flagged for review", flagged)
-            z.metric("High-risk", high)
-            st.dataframe(df[["id", "created_at", "amount", "fraud_probability", "risk_level", "prediction", "anomaly_detected"]], use_container_width=True)
-            st.bar_chart(df["risk_level"].value_counts())
+            approve_col, cancel_col = st.columns(2)
+            approve_col.button(
+                "Yes, this was me", key="approve", on_click=resolve_payment, args=("Confirmed",),
+            )
+            cancel_col.button(
+                "No, block this payment", key="cancel", on_click=resolve_payment, args=("Blocked",),
+            )
+        elif current["Status"] == "Blocked":
+            st.error("Payment blocked after you said it wasn’t yours. No simulated debit took place.")
+        elif current["Status"] == "Confirmed":
+            st.success("You confirmed this payment. The simulated payment went through.")
         else:
-            st.info("No transactions yet. Analyze a transaction in the first tab.")
-    except Exception as exc:
-        st.error(f"Could not load transactions: {exc}")
+            st.success("Normal payment. The simulated payment went through.")
 
-with tab3:
-    st.subheader("Model evaluation (synthetic holdout data)")
-    try:
-        metrics = requests.get(f"{API}/metrics", timeout=5).json()
-        st.info(metrics.get("note", ""))
-        cols = st.columns(4)
-        for col, key in zip(cols, ["precision", "recall", "f1", "roc_auc"]):
-            col.metric(key.replace("_", " ").title(), f"{metrics[key]:.3f}")
-        st.write("Fraud rate in generated dataset:", f"{metrics['fraud_rate_percent']}%")
-        st.write("Confusion matrix (rows = actual, columns = predicted):")
-        st.dataframe(pd.DataFrame(metrics["confusion_matrix"],
-                                  index=["Actual legitimate", "Actual fraud"],
-                                  columns=["Predicted legitimate", "Predicted fraud"]))
-        importance = requests.get(f"{API}/feature-importance", timeout=5).json()
-        st.write("Feature importance (Random Forest):")
-        imp_df = pd.DataFrame(importance)
-        st.bar_chart(imp_df.set_index("feature"))
-    except Exception as exc:
-        st.error(f"Could not load model insights: {exc}")
+with history_col:
+    st.subheader("Demo account history")
+    st.caption("These earlier payments are the reference for the risk check.")
+    st.dataframe(
+        [{"Payment": kind, "Location": city, "Amount": inr(value)} for kind, city, value in HISTORY],
+        hide_index=True,
+    )
+    st.caption("Examples and payment decisions in this session do not change the reference history.")
+
+if st.session_state.demo_payments:
+    st.subheader("This session’s payments")
+    st.dataframe(
+        [{key: value for key, value in row.items() if key != "Reasons"}
+         for row in st.session_state.demo_payments],
+        hide_index=True,
+    )

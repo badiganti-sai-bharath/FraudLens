@@ -1,60 +1,29 @@
-# IntelliGuard — Fraud Detection & Risk Intelligence
+# IntelliGuard — Payment Review Demo
 
-A runnable portfolio project demonstrating an end-to-end ML application:
-- Synthetic transaction data generation (clearly labelled as simulated)
-- Scikit-learn fraud classifier and anomaly detector
-- FastAPI prediction API
-- SQLite transaction history
-- Streamlit dashboard
-- Basic automated tests
+[Open the live demo](https://intelliguard-fraud-detection-project-1.onrender.com/)
 
-> **Important:** This starter project uses simulated data. It is a portfolio/demo system, not a production banking fraud engine. Do not claim that it detects real-world fraud accurately until you train and validate it on an appropriate, legally usable real dataset.
+IntelliGuard compares a new payment with a fictional account's earlier payments. Enter an amount, payment type, location, and whether the device is new. The demo records the time automatically. Use the sample buttons to try ₹500 groceries, ₹2,000 fuel, or a ₹1,50,000 transfer.
 
-## Architecture
+The dashboard flags payments at least three times the median of the reference payments, payments from an unfamiliar location, and payments from a new device. Suspicious payments pause until the user confirms or blocks them. No bank account is connected and no real payment or identity verification occurs. Decisions are visible in the current session's payment history.
 
-`Streamlit dashboard → FastAPI → ML pipeline → SQLite`
+## Run the demo locally
 
-The API trains a model on first startup if no saved model exists. The training script creates a reproducible synthetic dataset and saves the model and evaluation report.
-
-## Requirements
-
-- Windows 10/11
-- Python 3.10–3.12 recommended
-- VS Code + Python extension
-
-## Run locally (Windows PowerShell)
-
-Open this folder in VS Code, then open Terminal:
+With Python 3.12 installed, run these commands from the project root.
 
 ```powershell
-py -3.11 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-pip install -r requirements.txt
-python backend\train_model.py
+python -m pip install -r requirements.txt
+python -m streamlit run frontend/app.py
 ```
 
-Terminal 1 — start API:
+## Optional machine learning API
+
+The repository also includes a FastAPI service with a classifier and anomaly detector trained on simulated data. It is independent of the dashboard's account-history rules.
 
 ```powershell
-uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000
+python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
 ```
 
-Open API docs at `http://127.0.0.1:8000/docs`.
-
-Terminal 2 — start dashboard:
-
-```powershell
-streamlit run frontend\app.py
-```
-
-The dashboard opens in your browser. Keep both terminals running.
-
-If PowerShell blocks activation, run:
-```powershell
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-.\.venv\Scripts\Activate.ps1
-```
+Open API docs at http://127.0.0.1:8000/docs.
 
 ## Project structure
 
