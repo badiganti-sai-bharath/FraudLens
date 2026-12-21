@@ -4,7 +4,7 @@ from zoneinfo import ZoneInfo
 
 import streamlit as st
 
-st.set_page_config(page_title="IntelliGuard | Payment Review", page_icon="🛡️", layout="wide")
+st.set_page_config(page_title="FruadLens | Payment Review", page_icon="🛡️", layout="wide")
 
 HISTORY = (
     ("Groceries", "Vizianagaram", 2000),
@@ -60,7 +60,7 @@ if "current_payment" not in st.session_state:
     st.session_state.current_payment = None
     st.session_state.demo_payments = []
 
-st.title("IntelliGuard")
+st.title("FruadLens")
 st.write("Review a payment before it goes through.")
 st.caption("Banking prototype with fictional data. Payments and confirmations are simulated.")
 

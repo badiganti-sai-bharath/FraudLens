@@ -6,7 +6,7 @@ from backend.ml_engine import load_bundle, score_transaction, FEATURES
 from backend.database import initialize_db, save_transaction, get_transactions
 
 app = FastAPI(
-    title="IntelliGuard Fraud Detection API",
+    title="FruadLens Fraud Detection API",
     description="Portfolio demonstration API using a model trained on simulated transaction data.",
     version="1.0.0"
 )
